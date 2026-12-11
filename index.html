@@ -67,30 +67,37 @@ async function reachable(url) {
   }
 }
 
+let busy = false;
 async function go() {
-  show("", "Connecting...");
-  let info;
-  try {
-    const r = await fetch(LINK_FILE + "?t=" + Date.now(), {
-      headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store"
-    });
-    info = await r.json();
-  } catch (e) {
-    return show("off", "Couldn't check the server right now.",
-      `<button onclick="go()">Try again</button>`);
+  if (busy) return;
+  busy = true;
+  const started = Date.now();
+  let tries = 0;
+  while (Date.now() - started < 120000) {   // keep trying for up to 2 minutes
+    tries++;
+    show("", tries === 1 ? "Connecting..." : "Hurty Servers is starting up... (checking again)",
+      tries > 1 ? `<div class="small">A new server link can take up to a minute to start working.</div>` : "");
+    let info = null;
+    try {
+      const r = await fetch(LINK_FILE + "?t=" + Date.now(), {
+        headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store"
+      });
+      info = await r.json();
+    } catch (e) {}
+    if (info && info.url && await reachable(info.url)) {
+      busy = false;
+      show("on", "Online! Taking you there...",
+        `<a class="btn" href="${target(info.url)}">Open Hurty Servers</a>`);
+      setTimeout(() => location.href = target(info.url), 600);
+      return;
+    }
+    await new Promise(r => setTimeout(r, 5000));
   }
-  const offline = () => show("off", "Hurty Servers is offline right now.",
+  busy = false;
+  show("off", "Hurty Servers is offline right now.",
     `<button onclick="go()">Try again</button>
      <div class="small">The server runs on Hurty Labs hardware and is sometimes turned off.<br>
      Your files are safe. Please try again later.</div>`);
-  if (!info || !info.url) return offline();
-  if (await reachable(info.url)) {
-    show("on", "Online! Taking you there...",
-      `<a class="btn" href="${target(info.url)}">Open Hurty Servers</a>`);
-    setTimeout(() => location.href = target(info.url), 800);
-  } else {
-    offline();
-  }
 }
 // The Hurty Servers site sends people here to save or forget their "stay signed in" key.
 const hp = new URLSearchParams(location.hash.slice(1));
