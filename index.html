@@ -42,6 +42,12 @@ ul{text-align:left;color:#bbb;font-size:14px;line-height:1.8;margin:22px 0 0;pad
 <script>
 const LINK_FILE = "https://api.github.com/repos/llaairbusman-png/hurty-servers/contents/link.json";
 const $ = id => document.getElementById(id);
+const KEY = "hurty_remember";   // "stay signed in" key, kept only in this browser
+const saved = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
+function target(url) {
+  const t = saved();
+  return url.replace(/\/+$/, "") + "/" + (t ? "#t=" + encodeURIComponent(t) : "");
+}
 
 function show(kind, text, extra) {
   $("status").innerHTML = `<span class="dot ${kind}"></span>${text}`;
@@ -80,13 +86,26 @@ async function go() {
   if (!info || !info.url) return offline();
   if (await reachable(info.url)) {
     show("on", "Online! Taking you there...",
-      `<a class="btn" href="${info.url}">Open Hurty Servers</a>`);
-    setTimeout(() => location.href = info.url, 800);
+      `<a class="btn" href="${target(info.url)}">Open Hurty Servers</a>`);
+    setTimeout(() => location.href = target(info.url), 800);
   } else {
     offline();
   }
 }
-go();
+// The Hurty Servers site sends people here to save or forget their "stay signed in" key.
+const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.get("save")) {
+  const back = hp.get("back") || "";
+  try { localStorage.setItem(KEY, hp.get("save")); } catch (e) {}
+  history.replaceState(null, "", location.pathname);
+  if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/$/.test(back)) location.replace(back); else go();
+} else {
+  if (hp.has("forget")) {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    history.replaceState(null, "", location.pathname);
+  }
+  go();
+}
 </script>
 </body>
 </html>
