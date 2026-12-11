@@ -58,8 +58,10 @@ async function reachable(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
-    await fetch(url + "/?ping=" + Date.now(), { mode: "no-cors", signal: ctrl.signal, cache: "no-store" });
-    return true;
+    // Only the real Hurty Servers answers this (a dead Cloudflare link shows an error page instead).
+    const r = await fetch(url.replace(/\/+$/, "") + "/api/ping?t=" + Date.now(), { signal: ctrl.signal, cache: "no-store" });
+    const j = await r.json();
+    return r.ok && j.hurty === true;
   } catch (e) {
     return false;
   } finally {
